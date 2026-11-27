@@ -35,6 +35,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin:18px 0 10px}h3{font-s
 .hero{background:linear-gradient(135deg,#0f8a8a,#2bb3a8);color:#fff;border-radius:24px;padding:28px 20px;margin-bottom:8px}
 .hero p{opacity:.92;margin:8px 0 18px;max-width:520px}
 .hero .btn{background:#fff;color:var(--pd)}.hero .btn+.btn{background:rgba(255,255,255,.2);color:#fff;margin-inline-start:8px}
+.herobtns{display:flex;flex-wrap:nowrap;gap:8px}.herobtns .btn{flex:1 1 0;min-width:0;padding:11px 8px;font-size:14px;white-space:nowrap}.hero .btn+.btn{margin-inline-start:0}
 .ico{width:46px;height:46px;border-radius:14px;background:var(--pl);display:grid;place-items:center;font-size:24px;margin-bottom:8px}
 label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
 input,select,textarea{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;background:#fff}
@@ -128,7 +129,7 @@ async function logout(){await sb.auth.signOut();DB.me=null;DB.reqs=[];toast("ت�
 // ---------- pages
 function home(){const u=me();const top=DB.users.filter(x=>x.role=='nurse').sort((a,b)=>avg(b.id)-avg(a.id)).slice(0,3);
  return `<div class="hero"><img class="herologo" alt="NurseLink" src="${LOGO_F}"><h1>رعاية تمريضية محترفة<br>لحد باب بيتك</h1><p>NurseLink بيوصلك بممرضين معتمدين. اطلب الخدمة، حدد الميعاد والمكان، واستنى الممرض عندك.</p>
- <button class="btn" onclick="go('${u?(u.role=='nurse'?'inbox':'book'):'auth'}')">${u&&u.role=='nurse'?'شوف الطلبات':'اطلب ممرض دلوقتي'}</button>${u?'':`<button class="btn" onclick="authMode='signup';authRole='nurse';go('auth')">انضم كممرض</button>`}</div>
+ <div class="herobtns"><button class="btn" onclick="go('${u?(u.role=='nurse'?'inbox':'book'):'auth'}')">${u&&u.role=='nurse'?'شوف الطلبات':'اطلب ممرض دلوقتي'}</button>${u?'':`<button class="btn" onclick="authMode='signup';authRole='nurse';go('auth')">انضم كممرض</button>`}</div></div>
  <div class="stat"><div><b>${DB.users.filter(x=>x.role=='nurse').length}</b><span class="mu">ممرضين</span></div><div><b>${SERVICES.length}</b><span class="mu">خدمة</span></div><div><b>${DB.reqs.length}</b><span class="mu">طلب</span></div></div>
  <h2>خدماتنا</h2><div class="grid">${SERVICES.slice(0,3).map(s=>svcCard(s)).join('')}</div>
  <p style="margin-top:10px"><button class="btn s sm" onclick="go('services')">كل الخدمات</button></p>
