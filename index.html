@@ -95,15 +95,19 @@ const sv=id=>SERVICES.find(s=>s.id==id);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const CFG=window.NL_CONFIG||{};
 const sb=window.supabase.createClient(CFG.url,CFG.key);
-let DB={users:[],reqs:[],ratings:[],me:null,hidden:{}};
+let DB={users:[],reqs:[],ratings:[],me:null,hidden:{},nph:{}};
 const mapP=p=>({id:p.id,role:p.role,name:p.name,email:p.email,phone:p.phone,city:p.city,spec:p.spec,exp:p.exp,price:p.price,bio:p.bio,lat:p.lat,lon:p.lon,services:p.services||[]});
 const mapR=r=>({id:r.id,patient:r.patient,pname:r.pname,pphone:r.pphone,service:r.service,nurse:r.nurse,date:r.date,time:r.time,city:r.city,addr:r.addr,coords:r.coords,notes:r.notes,status:r.status,rated:r.rated,created:new Date(r.created_at).getTime()});
 const mapT=r=>({id:r.id,nurse:r.nurse,patient:r.patient,pname:r.pname,stars:r.stars,text:r.text});
 async function pull(){
  try{const {data:{session}}=await sb.auth.getSession();DB.me=session?session.user.id:null;
- const [p,r,t]=await Promise.all([sb.from('profiles').select('*'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
+ const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
  if(p.error||t.error||r.error){throw (p.error||t.error||r.error)}
- DB.users=(p.data||[]).map(mapP);DB.reqs=(r.data||[]).map(mapR);DB.ratings=(t.data||[]).map(mapT);return true}
+ DB.users=(p.data||[]).map(mapP);DB.reqs=(r.data||[]).map(mapR);DB.ratings=(t.data||[]).map(mapT);
+ if(DB.me){const mp=await sb.rpc('get_my_phone');const mu=DB.users.find(x=>x.id==DB.me);if(mu&&!mp.error)mu.phone=mp.data||'';
+  const need=DB.reqs.filter(q=>q.patient==DB.me&&q.nurse&&(q.status=='accepted'||q.status=='done'));DB.nph={};
+  await Promise.all(need.map(async q=>{const z=await sb.rpc('nurse_phone_for_request',{rid:q.id});if(!z.error&&z.data)DB.nph[q.id]=z.data}))}
+ return true}
  catch(e){console.error(e);toast('مشكلة في الاتصال بالسيرفر');return false}}
 function save(){}
 const errm=e=>{console.error(e);toast('حصلت مشكلة: '+(e&&e.message?e.message:'حاول تاني'));return false};
@@ -195,7 +199,7 @@ function geo(){getPos(()=>{$('#b_g').textContent='تم تحديد موقعك ✓
 function nearMe(){getPos(()=>{toast('تم ترتيب الممرضين حسب الأقرب ليك');render()})}
 async function submitBook(){const s=v('b_s');if(!s)return toast('اختار نوع الخدمة');if(!v('b_a').trim())return toast('اكتب العنوان');if(!v('b_d')||!v('b_t'))return toast('حدد التاريخ والساعة');
  let n=v('b_n'),msg='تم إرسال طلبك ✓';if(n=='nearest'||!n){const origin=myPos||CITY[v('b_c')];const c=DB.users.filter(x=>x.role=='nurse'&&(x.services||[]).includes(s)).sort((a,b)=>km(origin,npos(a))-km(origin,npos(b)));n=c.length?c[0].id:null;if(n){const nn=DB.users.find(x=>x.id==n);msg='تم اختيار أقرب ممرض: '+nn.name+' ('+dtxt(km(origin,npos(nn)))+')'}}
- const ins=await sb.from('requests').insert({patient:me().id,pname:me().name,pphone:me().phone,service:s,nurse:n||null,date:v('b_d'),time:v('b_t'),city:v('b_c'),addr:v('b_a'),coords:coords||null,notes:v('b_x')});
+ const ins=await sb.from('requests').insert({patient:me().id,pname:me().name,pphone:n?me().phone:null,service:s,nurse:n||null,date:v('b_d'),time:v('b_t'),city:v('b_c'),addr:v('b_a'),coords:coords||null,notes:v('b_x')});
  if(ins.error)return errm(ins.error);await pull();draft={};coords='';go('mine');toast(msg)}
 const ST={pending:'في الانتظار',accepted:'تم القبول',done:'تمت الزيارة',declined:'مرفوض',cancelled:'ملغي'};
 function reqCard(r,role){const s=sv(r.service),n=DB.users.find(x=>x.id==r.nurse);let act='';
@@ -206,7 +210,7 @@ function reqCard(r,role){const s=sv(r.service),n=DB.users.find(x=>x.id==r.nurse)
  return `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><h3>${s.ic} ${s.n}</h3><span class="tag t-${r.status}">${ST[r.status]}</span></div>
  <div class="kv"><span>📅 ${r.date}</span><span>🕒 ${r.time}</span><span>📍 ${esc(r.city)}، ${esc(r.addr)}</span>${role=='patient'?`<span>👩‍⚕️ ${n?esc(n.name):'أي ممرض متاح'}</span>`:`<span>🙂 ${esc(r.pname)} · ${esc(r.pphone||'')}</span>`}</div>
  ${r.notes?`<p class="mu">ملاحظات: ${esc(r.notes)}</p>`:''}${r.coords?`<p class="mu">الموقع: <a href="https://maps.google.com/?q=${r.coords}" target="_blank" style="color:var(--p)">افتح الخريطة</a></p>`:''}
- ${r.status=='accepted'&&role=='patient'&&n?`<p class="mu">موبايل الممرض: ${esc(n.phone||'')}</p>`:''}<div style="margin-top:8px">${act}</div></div>`}
+ ${r.status=='accepted'&&role=='patient'&&n?`<p class="mu">موبايل الممرض: ${esc(DB.nph[r.id]||'')}</p>`:''}<div style="margin-top:8px">${act}</div></div>`}
 function mine(){const u=me();if(!u)return auth();const l=DB.reqs.filter(r=>r.patient==u.id).sort((a,b)=>b.created-a.created);
  return `<h1>طلباتي</h1><div style="margin-top:12px">${l.map(r=>reqCard(r,'patient')).join('')||`<div class="empty">مفيش طلبات لسه<p style="margin-top:10px"><button class="btn" onclick="go('book')">احجز أول زيارة</button></p></div>`}</div>`}
 function inbox(){const u=me();if(!u||u.role!='nurse')return auth();
@@ -220,13 +224,13 @@ function profile(){const u=me();if(!u||u.role!='nurse')return auth();
  <p style="margin-top:12px"><button class="btn s sm" onclick="nurseGeo()">📍 حدد موقعي عشان العملاء القريبين يلاقوني</button> <span class="mu">${u.lat?'الموقع محفوظ ✓':'بيستخدم مركز المدينة حاليًا'}</span></p><label>نبذة عنك</label><textarea id="p_bio" rows="3">${esc(u.bio)}</textarea><label>الخدمات اللي بتقدمها</label>
  <div class="kv" style="gap:8px">${SERVICES.map(s=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500"><input type="checkbox" style="width:auto" class="p_sv" value="${s.id}" ${(u.services||[]).includes(s.id)?'checked':''}>${s.ic} ${s.n}</label>`).join('')}</div>
  <p style="margin-top:16px"><button class="btn w" onclick="saveProfile()">حفظ</button></p></div>`}
-function nurseGeo(){getPos(async()=>{const u=me();const r=await sb.from('profiles').update({lat:myPos[0],lon:myPos[1]}).eq('id',u.id);if(r.error)return errm(r.error);await pull();toast('تم حفظ موقعك ✓');render()})}
+function nurseGeo(){getPos(async()=>{const u=me();const r=await sb.from('profiles').update({lat:Math.round(myPos[0]*100)/100,lon:Math.round(myPos[1]*100)/100}).eq('id',u.id);if(r.error)return errm(r.error);await pull();toast('تم حفظ موقعك ✓');render()})}
 async function saveProfile(){const u=me();const row={name:v('p_name')||u.name,spec:v('p_spec'),exp:+v('p_exp')||0,price:+v('p_price')||0,phone:v('p_phone'),city:v('p_city'),bio:v('p_bio'),services:[...document.querySelectorAll('.p_sv:checked')].map(x=>x.value)};
  const r=await sb.from('profiles').update(row).eq('id',u.id);if(r.error)return errm(r.error);await pull();toast('تم حفظ الملف ✓');render()}
 async function setSt(id,s){const r0=DB.reqs.find(r=>r.id==id);const u=me();
  if(r0&&u&&u.role=='nurse'&&!r0.nurse){DB.hidden[id]=1;toast('تم');return render()}
  const r=await sb.from('requests').update({status:s}).eq('id',id);if(r.error)return errm(r.error);await pull();toast('تم التحديث');render()}
-async function accept(id){const r=await sb.from('requests').update({nurse:me().id,status:'accepted'}).eq('id',id).or('nurse.is.null,nurse.eq.'+me().id);
+async function accept(id){const r=await sb.rpc('accept_request',{rid:id});
  if(r.error)return errm(r.error);await pull();const x=DB.reqs.find(q=>q.id==id);if(!x||x.nurse!=me().id)toast('الطلب ده اتقبل من ممرض تاني');else toast('تم قبول الطلب');render()}
 const picked={};function pick(id,i){picked[id]=i;[...$('#st_'+id).children].forEach((s,k)=>s.textContent=k<i?'★':'☆')}
 async function rate(id){const r=DB.reqs.find(r=>r.id==id);if(!picked[id])return toast('اختار عدد النجوم');if(!r.nurse)return toast('الطلب ملوش ممرض محدد');
