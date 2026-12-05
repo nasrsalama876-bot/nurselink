@@ -56,7 +56,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)}
 .two{display:grid;gap:0 12px}@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
 .demo{background:var(--pl);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:14px;color:var(--pd)}
 .steps{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:560px){.steps{grid-template-columns:repeat(2,1fr)}}@media(min-width:960px){.steps{grid-template-columns:repeat(4,1fr)}}.steps .card{align-items:flex-start}.simg{width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:10px;display:block;background:var(--pl)}.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.stat div{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px;text-align:center}.stat b{font-size:24px;color:var(--p);display:block}
-table.adt{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:12px;overflow:hidden}table.adt th,table.adt td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:start;white-space:nowrap}table.adt th{background:var(--pl);color:var(--pd)}
 footer{text-align:center;color:var(--mu);font-size:12px;padding:20px}
 </style>
 </head>
@@ -97,19 +96,19 @@ const sv=id=>SERVICES.find(s=>s.id==id);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const CFG=window.NL_CONFIG||{};
 const sb=window.supabase.createClient(CFG.url,CFG.key);
-let DB={users:[],reqs:[],ratings:[],me:null,hidden:{},nph:{},admin:false,adm:null,myc:null};
+let DB={users:[],reqs:[],ratings:[],me:null,hidden:{},nph:{},myc:null};
 const mapP=p=>({id:p.id,role:p.role,name:p.name,email:p.email,phone:p.phone,city:p.city,spec:p.spec,exp:p.exp,price:p.price,bio:p.bio,lat:p.lat,lon:p.lon,services:p.services||[],suspended:!!p.suspended});
 const mapR=r=>({id:r.id,patient:r.patient,pname:r.pname,pphone:r.pphone,service:r.service,nurse:r.nurse,date:r.date,time:r.time,city:r.city,addr:r.addr,coords:r.coords,notes:r.notes,status:r.status,rated:r.rated,price:r.price,commission:r.commission,arrived:r.arrived_at||null,created:new Date(r.created_at).getTime()});
 const mapT=r=>({id:r.id,nurse:r.nurse,patient:r.patient,pname:r.pname,stars:r.stars,text:r.text});
+let admChk=null,admBlk=false;
 async function pull(){
  try{const {data:{session}}=await sb.auth.getSession();DB.me=session?session.user.id:null;
+ if(DB.me&&admChk!==DB.me){const ia=await sb.rpc('is_admin');admChk=DB.me;if(!ia.error&&ia.data===true){await sb.auth.signOut();DB.me=null;DB.reqs=[];admBlk=true;toast('حساب الإدارة مش بيدخل من هنا. استخدمي صفحة الإدارة (admin.html)');}}
  const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services,suspended'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
  if(p.error||t.error||r.error){throw (p.error||t.error||r.error)}
  const oldA=DB.reqs.filter(q=>q.arrived).map(q=>q.id),hadReqs=DB.reqs.length>0;DB.users=(p.data||[]).map(mapP);DB.reqs=(r.data||[]).map(mapR);if(hadReqs&&DB.reqs.some(q=>q.arrived&&q.patient==DB.me&&!oldA.includes(q.id)))toast('🚪 الممرض وصل');DB.ratings=(t.data||[]).map(mapT);
- DB.admin=false;DB.adm=null;DB.myc=null;
- if(DB.me){const ia=await sb.rpc('is_admin');DB.admin=!ia.error&&ia.data===true;
-  if(DB.admin){const [ar,an]=await Promise.all([sb.rpc('admin_requests'),sb.rpc('admin_nurses')]);if(!ar.error&&!an.error)DB.adm={reqs:ar.data||[],nurses:an.data||[]}}
-  const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data}
+ DB.myc=null;
+ if(DB.me){const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data}
   const mp=await sb.rpc('get_my_phone');const mu=DB.users.find(x=>x.id==DB.me);if(mu&&!mp.error)mu.phone=mp.data||'';
   const need=DB.reqs.filter(q=>q.patient==DB.me&&q.nurse&&(q.status=='accepted'||q.status=='done'));DB.nph={};
   await Promise.all(need.map(async q=>{const z=await sb.rpc('nurse_phone_for_request',{rid:q.id});if(!z.error&&z.data)DB.nph[q.id]=z.data}))}
@@ -129,14 +128,13 @@ function nav(){const u=me();let items=[['home','🏠','الرئيسية'],['serv
  if(u&&u.role=='patient')items.push(['book','📅','احجز'],['mine','📋','طلباتي']);
  else if(u&&u.role=='nurse')items.push(['inbox','📥','الطلبات'],['profile','👤','ملفي']);
  else items.push(['auth','🔑','دخول']);
- if(DB.admin)items.push(['admin','📊','الإدارة']);
  const mk=(c,f)=>items.map(i=>f(i)).join('');
  $('#topnav').innerHTML=mk(0,i=>`<a class="${view==i[0]?'on':''}" onclick="go('${i[0]}')">${i[2]}</a>`);
  $('#botnav').innerHTML=mk(0,i=>`<a class="${view==i[0]?'on':''}" onclick="go('${i[0]}')"><b>${i[1]}</b>${i[2]}</a>`);
  $('#userbox').innerHTML=u?`<span class="mu">${esc(u.name)} · ${u.role=='nurse'?'ممرض':'عميل'}</span> <button class="btn-l" onclick="logout()">خروج</button>`:`<button class="btn sm" onclick="go('auth')">تسجيل الدخول</button>`}
 function setLogo(){const e=document.getElementById("hl");if(e&&!e.src.startsWith("data"))e.src=LOGO_E}
-function render(){nav();setLogo();const m={home,services,nurses,nurse,auth,book,mine,inbox,profile,admin}[view]||home;$('#app').innerHTML=m()}
-async function logout(){await sb.auth.signOut();DB.me=null;DB.reqs=[];DB.admin=false;DB.adm=null;toast("تم تسجيل الخروج");go("home")}
+function render(){nav();setLogo();const m={home,services,nurses,nurse,auth,book,mine,inbox,profile}[view]||home;$('#app').innerHTML=m()}
+async function logout(){await sb.auth.signOut();DB.me=null;DB.reqs=[];toast("تم تسجيل الخروج");go("home")}
 // ---------- pages
 function home(){const u=me();const top=DB.users.filter(x=>x.role=='nurse'&&myCity()&&x.city==myCity()).sort((a,b)=>avg(b.id)-avg(a.id)).slice(0,3);
  return `<div class="hero"><img class="herologo" alt="NurseLink" src="${LOGO_F}"><h1>رعاية تمريضية محترفة<br>لحد باب بيتك</h1><p>NurseLink بيوصلك بممرضين معتمدين. اطلب الخدمة، حدد الميعاد والمكان، واستنى الممرض عندك.</p>
@@ -174,7 +172,7 @@ async function doAuth(){const email=v('a_email').trim().toLowerCase(),pass=v('a_
  if(!email.includes('@')||!pass)return toast('اكتب الإيميل وكلمة السر');
  if(authMode=='login'){const {error}=await sb.auth.signInWithPassword({email,password:pass});
   if(error)return toast('الإيميل أو كلمة السر غلط');
-  await pull();const u=me();if(!u)return toast('الحساب ده ملوش ملف، سجّلي من جديد');toast('أهلًا '+u.name);return go(DB.admin?'admin':u.role=='nurse'?'inbox':'book')}
+  await pull();const u=me();if(!u){if(admBlk){admBlk=false;return}return toast('الحساب ده ملوش ملف، سجّلي من جديد')}toast('أهلًا '+u.name);return go(u.role=='nurse'?'inbox':'book')}
  const name=v('a_name').trim();if(!name||pass.length<6)return toast('اكتب الاسم وإيميل صحيح وكلمة سر 6 حروف على الأقل');
  const {data,error}=await sb.auth.signUp({email,password:pass});
  if(error)return toast(/registered|exists/i.test(error.message)?'الإيميل ده مسجل قبل كده':'مشكلة في التسجيل: '+error.message);
@@ -245,29 +243,8 @@ async function setSt(id,s){const r0=DB.reqs.find(r=>r.id==id);const u=me();
  const r=await sb.from('requests').update({status:s}).eq('id',id);if(r.error)return errm(r.error);await pull();toast('تم التحديث');render()}
 async function arrived(id){const r=await sb.rpc('mark_arrived',{rid:id});if(r.error)return errm(r.error);await pull();toast('تم إبلاغ العميل بوصولك ✓');render()}
 async function delAccount(){if(!confirm('هتتحذف حسابك وكل بياناتك (الملف الشخصي والطلبات والتقييمات) نهائيًا ومش هينفع ترجعيها. متأكد؟'))return;if(!confirm('تأكيد أخير: حذف الحساب نهائيًا؟'))return;
- const r=await sb.rpc('delete_my_account');if(r.error)return errm(r.error);await sb.auth.signOut();DB.me=null;DB.reqs=[];DB.admin=false;DB.adm=null;await pull();toast('تم حذف حسابك');go('home')}
+ const r=await sb.rpc('delete_my_account');if(r.error)return errm(r.error);await sb.auth.signOut();DB.me=null;DB.reqs=[];await pull();toast('تم حذف حسابك');go('home')}
 
-let admF='all';
-const n2=x=>+(+x||0).toFixed(2);
-function admin(){if(!DB.admin)return home();
- if(!DB.adm)return `<h1>لوحة الإدارة</h1><div class="empty">مقدرتش أحمّل البيانات. اتأكدي إنك شغّلتي ملف الـ SQL، وحدّثي الصفحة.</div>`;
- const R=DB.adm.reqs,N=DB.adm.nurses,done=R.filter(r=>r.status=='done');
- const val=done.reduce((a,r)=>a+(+r.price||0),0),earn=done.reduce((a,r)=>a+(+r.commission||0),0),owed=N.reduce((a,x)=>a+(+x.owed||0),0),paid=N.reduce((a,x)=>a+(+x.paid||0),0);
- const act=R.filter(r=>r.status=='pending'||r.status=='accepted').length;
- const L=admF=='all'?R:R.filter(r=>r.status==admF);
- return `<h1>📊 لوحة الإدارة</h1><p class="mu">أهلًا يا صاحبة الشركة. عمولة NurseLink 10% من كل زيارة منتهية (الدفع كاش من العميل للممرض).</p>
- <div class="stat" style="margin-top:12px"><div><b>${done.length}</b><span class="mu">زيارة منتهية</span></div><div><b>${n2(val)}</b><span class="mu">قيمة الزيارات ج.م</span></div><div><b style="color:var(--ok)">${n2(earn)}</b><span class="mu">أرباح الشركة ج.م</span></div></div>
- <div class="stat"><div><b>${R.length}</b><span class="mu">كل الطلبات</span></div><div><b>${act}</b><span class="mu">شغّالة دلوقتي</span></div><div><b style="color:var(--er)">${n2(owed)}</b><span class="mu">لسه على الممرضين ج.م</span></div></div>
- <p class="mu" style="margin-top:6px">اتحصّل من الممرضين لحد دلوقتي: ${n2(paid)} ج.م</p>
- <h2>الممرضين والعمولة</h2>${N.map(x=>`<div class="card" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><h3>${esc(x.name)} <span class="mu">· ${esc(x.city||'')}</span></h3>${x.suspended?'<span class="tag t-declined">موقوف</span>':'<span class="tag t-done">نشط</span>'}</div>
-  <div class="kv"><span>زيارات: <b>${x.visits}</b></span><span>العمولة: <b>${n2(x.commission)}</b></span><span>اتسدد: <b>${n2(x.paid)}</b></span><span>المستحق: <b style="color:${x.owed>0?'var(--er)':'var(--ok)'}">${n2(x.owed)} ج.م</b></span></div>
-  <div style="margin-top:6px">${x.owed>0?`<button class="btn s sm" onclick="admPay('${x.id}',${n2(x.owed)})">💵 تسجيل تحصيل</button> `:''}<button class="btn ${x.suspended?'':'d'} sm" onclick="admSusp('${x.id}',${x.suspended?'false':'true'})">${x.suspended?'✅ تفعيل الحساب':'⛔ إيقاف الممرض'}</button></div></div>`).join('')||'<div class="empty">مفيش ممرضين لسه</div>'}
- <h2>الطلبات والزيارات</h2><select onchange="admF=this.value;render()">${[['all','الكل'],['pending','في الانتظار'],['accepted','تم القبول'],['done','تمت الزيارة'],['declined','مرفوض'],['cancelled','ملغي']].map(o=>`<option value="${o[0]}" ${admF==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
- <div style="overflow-x:auto;margin-top:10px"><table class="adt"><tr><th>التاريخ</th><th>الخدمة</th><th>العميل</th><th>الممرض</th><th>الحالة</th><th>السعر</th><th>العمولة</th></tr>${L.map(r=>`<tr><td>${esc(r.date)}</td><td>${(sv(r.service)||{n:r.service}).n}</td><td>${esc(r.client_name||'')}</td><td>${esc(r.nurse_name||'—')}</td><td><span class="tag t-${r.status}">${ST[r.status]}</span></td><td>${n2(r.price)}</td><td>${r.commission!=null?n2(r.commission):'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="mu">مفيش طلبات</td></tr>'}</table></div>`}
-async function admPay(id,owed){const a=prompt('المبلغ اللي اتحصّل من الممرض (ج.م)',owed);if(a===null)return;const x=parseFloat(String(a).replace(',','.'));if(!(x>0))return toast('اكتبي رقم صحيح');
- const r=await sb.rpc('admin_record_payment',{nid:id,amt:x});if(r.error)return errm(r.error);await pull();toast('تم تسجيل التحصيل ✓');render()}
-async function admSusp(id,s){if(!confirm(s?'تأكيد إيقاف الممرض؟ مش هيظهر للعملاء ومش هيقبل طلبات.':'تفعيل حساب الممرض تاني؟'))return;
- const r=await sb.rpc('admin_set_suspended',{nid:id,s:s});if(r.error)return errm(r.error);await pull();toast(s?'تم إيقاف الممرض':'تم تفعيل الممرض');render()}
 async function accept(id){const r=await sb.rpc('accept_request',{rid:id});
  if(r.error)return errm(r.error);await pull();const x=DB.reqs.find(q=>q.id==id);if(!x||x.nurse!=me().id)toast('الطلب ده اتقبل من ممرض تاني');else toast('تم قبول الطلب');render()}
 const picked={};function pick(id,i){picked[id]=i;[...$('#st_'+id).children].forEach((s,k)=>s.textContent=k<i?'★':'☆')}

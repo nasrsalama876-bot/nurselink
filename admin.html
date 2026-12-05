@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f8a8a"><meta name="robots" content="noindex,nofollow">
+<title>NurseLink | لوحة الإدارة</title>
+<style>
+:root{--p:#0f8a8a;--pd:#0b6b6b;--pl:#e3f4f3;--bg:#f4f9f9;--tx:#1b2f33;--mu:#6b8286;--bd:#d9e8e8;--ok:#2e9e6a;--wn:#e0a030;--er:#d4584f;--r:16px}
+*{box-sizing:border-box;margin:0}
+html{-webkit-tap-highlight-color:transparent}body{-webkit-user-select:none;user-select:none;font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;background:var(--bg);color:var(--tx);line-height:1.6;min-height:100vh;padding-bottom:76px}
+input,textarea{-webkit-user-select:text;user-select:text}button,input,select,textarea{font:inherit;color:inherit}
+header{background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:10}
+.bar{max-width:1040px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--pd);cursor:pointer}
+.hlogo{height:42px;width:auto;border-radius:8px;display:block}
+.herologo{display:block;width:210px;max-width:70%;margin:0 auto 16px;background:#fff;border-radius:18px;padding:6px}
+.logo i{width:34px;height:34px;border-radius:10px;background:var(--p);color:#fff;display:grid;place-items:center;font-style:normal;font-size:20px}
+.sp{flex:1}
+nav.top{display:none;gap:4px}
+nav.top a,.btn-l{padding:8px 14px;border-radius:10px;cursor:pointer;color:var(--mu);font-weight:600;border:0;background:none}
+nav.top a.on{background:var(--pl);color:var(--pd)}
+nav.bot{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid var(--bd);display:flex;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+nav.bot a{flex:1;text-align:center;padding:8px 2px;font-size:12px;color:var(--mu);cursor:pointer;font-weight:600}
+nav.bot a b{display:block;font-size:20px;line-height:1.2}
+nav.bot a.on{color:var(--p)}
+main{max-width:1040px;margin:auto;padding:16px}
+@media(min-width:760px){nav.top{display:flex}nav.bot{display:none}body{padding-bottom:20px}}
+h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin:18px 0 10px}h3{font-size:16px}
+.mu{color:var(--mu);font-size:14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--p);color:#fff;border:0;border-radius:12px;padding:11px 20px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--pd)}.btn.s{background:var(--pl);color:var(--pd)}.btn.d{background:#fbe9e7;color:var(--er)}.btn.sm{padding:6px 12px;font-size:14px;border-radius:10px}.btn.w{width:100%}
+.hero{background:linear-gradient(135deg,#0f8a8a,#2bb3a8);color:#fff;border-radius:24px;padding:28px 20px;margin-bottom:8px}
+.hero p{opacity:.92;margin:8px 0 18px;max-width:520px}
+.hero .btn{background:#fff;color:var(--pd)}.hero .btn+.btn{background:rgba(255,255,255,.2);color:#fff;margin-inline-start:8px}
+.herobtns{display:flex;flex-wrap:nowrap;gap:8px}.herobtns .btn{flex:1 1 0;min-width:0;padding:11px 8px;font-size:14px;white-space:nowrap}.hero .btn+.btn{margin-inline-start:0}
+.ico{width:46px;height:46px;border-radius:14px;background:var(--pl);display:grid;place-items:center;font-size:24px;margin-bottom:8px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)}
+.seg{display:flex;background:var(--pl);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font-weight:700;color:var(--pd);cursor:pointer}
+.seg button.on{background:#fff;box-shadow:0 1px 4px #0001}
+.auth{max-width:440px;margin:20px auto}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.cbtn{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;color:#fff;background:var(--p);margin-inline-start:6px}.cbtn.wa{background:#25a244}.arr{background:#dcf3e6;color:#1e7a4d;border-radius:12px;padding:8px 12px;font-weight:700;margin-top:8px}
+.t-pending{background:#fdf1d9;color:#9a6a0b}.t-accepted{background:#dcecff;color:#1f5fa8}.t-done{background:#dcf3e6;color:#1e7a4d}.t-declined,.t-cancelled{background:#fbe3e0;color:#b23a31}
+.row{display:flex;gap:12px;align-items:center}.row.t{align-items:flex-start}
+.av{width:48px;height:48px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+.stars{color:#f0a91a;letter-spacing:1px;white-space:nowrap}.stars.in{font-size:30px;cursor:pointer;user-select:none}
+.toast{position:fixed;top:70px;inset-inline:0;margin:auto;width:max-content;max-width:90%;background:#1b2f33;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;box-shadow:0 6px 20px #0003}
+.empty{text-align:center;padding:30px 10px;color:var(--mu)}
+.kv{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mu);margin:6px 0}
+.two{display:grid;gap:0 12px}@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
+.demo{background:var(--pl);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:14px;color:var(--pd)}
+.steps{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:560px){.steps{grid-template-columns:repeat(2,1fr)}}@media(min-width:960px){.steps{grid-template-columns:repeat(4,1fr)}}.steps .card{align-items:flex-start}.simg{width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:10px;display:block;background:var(--pl)}.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.stat div{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px;text-align:center}.stat b{font-size:24px;color:var(--p);display:block}
+footer{text-align:center;color:var(--mu);font-size:12px;padding:20px}
+table.adt{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:12px;overflow:hidden}table.adt th,table.adt td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:start;white-space:nowrap}table.adt th{background:var(--pl);color:var(--pd)}
+
+.auth{max-width:440px;margin:30px auto}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="logo"><i>＋</i>NurseLink</div><div class="sp"></div><div id="userbox"></div></div></header>
+<main id="app"></main>
+<footer>NurseLink · لوحة الإدارة</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>window.NL_CONFIG={url:"https://yhgbugotmftxzdscdyau.supabase.co",key:"sb_publishable_B1v3Sdf3Yg_mZEb17NoEIg_Ktv3vSNJ"};
+</script>
+<script>
+const SERVICES=[
+ {id:'inj',ic:'💉',n:'حقن وإبر',p:40},
+ {id:'lab',ic:'🩸',n:'سحب عينات وتحاليل',p:100},
+ {id:'wound',ic:'🩹',n:'تضميد الجروح',p:100},
+ {id:'iv',ic:'💧',n:'محاليل وتركيب كانيولا',p:70},
+ {id:'elder',ic:'👵',n:'رعاية كبار السن',p:150},
+ {id:'vitals',ic:'🩺',n:'قياس العلامات الحيوية',p:30},
+ {id:'post',ic:'🏥',n:'رعاية ما بعد العمليات',p:250},
+ {id:'baby',ic:'👶',n:'رعاية الأطفال والرضّع',p:200},
+ {id:'cath',ic:'🧴',n:'القسطرة البولية',p:130}];
+const CFG=window.NL_CONFIG||{};
+const sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{storageKey:'nurselink-admin-auth'}});
+const $=s=>document.querySelector(s);
+const sv=id=>SERVICES.find(s=>s.id==id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={pending:'في الانتظار',accepted:'تم القبول',done:'تمت الزيارة',declined:'مرفوض',cancelled:'ملغي'};
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+const errm=e=>{console.error(e);toast('حصلت مشكلة: '+(e&&e.message?e.message:'حاول تاني'));return false};
+let DB={adm:null,name:''},view='login';
+function render(){
+ $('#userbox').innerHTML=view=='admin'?`<span class="mu">${esc(DB.name)} · مديرة النظام</span> <button class="btn-l" onclick="logout()">خروج</button>`:'';
+ $('#app').innerHTML=view=='admin'?admin():login()}
+function login(){return `<div class="card auth"><h1 style="font-size:22px;text-align:center">لوحة الإدارة</h1><p class="mu" style="text-align:center">دخول مديرة النظام فقط</p>
+ <label>الإيميل</label><input id="a_email" type="email" autocomplete="email"><label>كلمة السر</label><input id="a_pass" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')doLogin()">
+ <p style="margin-top:16px"><button class="btn w" onclick="doLogin()">دخول</button></p></div>`}
+async function load(){
+ const [ar,an]=await Promise.all([sb.rpc('admin_requests'),sb.rpc('admin_nurses')]);
+ if(ar.error||an.error){console.error(ar.error||an.error);return false}
+ DB.adm={reqs:ar.data||[],nurses:an.data||[]};return true}
+async function enter(){
+ const {data:{session}}=await sb.auth.getSession();if(!session)return false;
+ const ia=await sb.rpc('is_admin');
+ if(ia.error||ia.data!==true){await sb.auth.signOut();view='login';render();toast('غير مسموح');return false}
+ const p=await sb.from('profiles').select('name').eq('id',session.user.id).maybeSingle();
+ DB.name=(p.data&&p.data.name)||'';
+ if(!(await load())){toast('مشكلة في الاتصال بالسيرفر');}
+ view='admin';render();return true}
+async function doLogin(){const email=($('#a_email').value||'').trim().toLowerCase(),pass=$('#a_pass').value||'';
+ if(!email||!pass)return toast('اكتبي الإيميل وكلمة السر');
+ const {error}=await sb.auth.signInWithPassword({email,password:pass});if(error)return toast('الإيميل أو كلمة السر غلط');
+ await enter()}
+async function logout(){await sb.auth.signOut();DB.adm=null;view='login';render();toast('تم تسجيل الخروج')}
+
+let admF='all';
+const n2=x=>+(+x||0).toFixed(2);
+function admin(){
+ if(!DB.adm)return `<h1>لوحة الإدارة</h1><div class="empty">مقدرتش أحمّل البيانات. اتأكدي إنك شغّلتي ملف الـ SQL، وحدّثي الصفحة.</div>`;
+ const R=DB.adm.reqs,N=DB.adm.nurses,done=R.filter(r=>r.status=='done');
+ const val=done.reduce((a,r)=>a+(+r.price||0),0),earn=done.reduce((a,r)=>a+(+r.commission||0),0),owed=N.reduce((a,x)=>a+(+x.owed||0),0),paid=N.reduce((a,x)=>a+(+x.paid||0),0);
+ const act=R.filter(r=>r.status=='pending'||r.status=='accepted').length;
+ const L=admF=='all'?R:R.filter(r=>r.status==admF);
+ return `<h1>📊 لوحة الإدارة</h1><p class="mu">أهلًا يا صاحبة الشركة. عمولة NurseLink 10% من كل زيارة منتهية (الدفع كاش من العميل للممرض).</p>
+ <div class="stat" style="margin-top:12px"><div><b>${done.length}</b><span class="mu">زيارة منتهية</span></div><div><b>${n2(val)}</b><span class="mu">قيمة الزيارات ج.م</span></div><div><b style="color:var(--ok)">${n2(earn)}</b><span class="mu">أرباح الشركة ج.م</span></div></div>
+ <div class="stat"><div><b>${R.length}</b><span class="mu">كل الطلبات</span></div><div><b>${act}</b><span class="mu">شغّالة دلوقتي</span></div><div><b style="color:var(--er)">${n2(owed)}</b><span class="mu">لسه على الممرضين ج.م</span></div></div>
+ <p class="mu" style="margin-top:6px">اتحصّل من الممرضين لحد دلوقتي: ${n2(paid)} ج.م</p>
+ <h2>الممرضين والعمولة</h2>${N.map(x=>`<div class="card" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><h3>${esc(x.name)} <span class="mu">· ${esc(x.city||'')}</span></h3>${x.suspended?'<span class="tag t-declined">موقوف</span>':'<span class="tag t-done">نشط</span>'}</div>
+  <div class="kv"><span>زيارات: <b>${x.visits}</b></span><span>العمولة: <b>${n2(x.commission)}</b></span><span>اتسدد: <b>${n2(x.paid)}</b></span><span>المستحق: <b style="color:${x.owed>0?'var(--er)':'var(--ok)'}">${n2(x.owed)} ج.م</b></span></div>
+  <div style="margin-top:6px">${x.owed>0?`<button class="btn s sm" onclick="admPay('${x.id}',${n2(x.owed)})">💵 تسجيل تحصيل</button> `:''}<button class="btn ${x.suspended?'':'d'} sm" onclick="admSusp('${x.id}',${x.suspended?'false':'true'})">${x.suspended?'✅ تفعيل الحساب':'⛔ إيقاف الممرض'}</button></div></div>`).join('')||'<div class="empty">مفيش ممرضين لسه</div>'}
+ <h2>الطلبات والزيارات</h2><select onchange="admF=this.value;render()">${[['all','الكل'],['pending','في الانتظار'],['accepted','تم القبول'],['done','تمت الزيارة'],['declined','مرفوض'],['cancelled','ملغي']].map(o=>`<option value="${o[0]}" ${admF==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
+ <div style="overflow-x:auto;margin-top:10px"><table class="adt"><tr><th>التاريخ</th><th>الخدمة</th><th>العميل</th><th>الممرض</th><th>الحالة</th><th>السعر</th><th>العمولة</th></tr>${L.map(r=>`<tr><td>${esc(r.date)}</td><td>${(sv(r.service)||{n:r.service}).n}</td><td>${esc(r.client_name||'')}</td><td>${esc(r.nurse_name||'—')}</td><td><span class="tag t-${r.status}">${ST[r.status]}</span></td><td>${n2(r.price)}</td><td>${r.commission!=null?n2(r.commission):'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="mu">مفيش طلبات</td></tr>'}</table></div>`}
+async function admPay(id,owed){const a=prompt('المبلغ اللي اتحصّل من الممرض (ج.م)',owed);if(a===null)return;const x=parseFloat(String(a).replace(',','.'));if(!(x>0))return toast('اكتبي رقم صحيح');
+ const r=await sb.rpc('admin_record_payment',{nid:id,amt:x});if(r.error)return errm(r.error);await pull();toast('تم تسجيل التحصيل ✓');render()}
+async function admSusp(id,s){if(!confirm(s?'تأكيد إيقاف الممرض؟ مش هيظهر للعملاء ومش هيقبل طلبات.':'تفعيل حساب الممرض تاني؟'))return;
+ const r=await sb.rpc('admin_set_suspended',{nid:id,s:s});if(r.error)return errm(r.error);await pull();toast(s?'تم إيقاف الممرض':'تم تفعيل الممرض');render()}
+
+(async function(){render();await enter();
+ setInterval(async()=>{if(view!='admin')return;const a=document.activeElement;if(a&&/SELECT/.test(a.tagName))return;if(await load())render()},30000)})();
+</script>
+</body>
+</html>
