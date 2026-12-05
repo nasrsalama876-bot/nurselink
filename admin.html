@@ -79,7 +79,9 @@ const SERVICES=[
  {id:'vitals',ic:'🩺',n:'قياس العلامات الحيوية',p:30},
  {id:'post',ic:'🏥',n:'رعاية ما بعد العمليات',p:250},
  {id:'baby',ic:'👶',n:'رعاية الأطفال والرضّع',p:200},
- {id:'cath',ic:'🧴',n:'القسطرة البولية',p:130}];
+ {id:'cath',ic:'🧴',n:'القسطرة البولية',p:130},
+ {id:'physio',ic:'🦴',n:'العلاج الطبيعي والتأهيل',p:300},
+ {id:'emerg',ic:'🚑',n:'خدمة الطوارئ',p:200}];
 const CFG=window.NL_CONFIG||{};
 const sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{storageKey:'nurselink-admin-auth'}});
 const $=s=>document.querySelector(s);
