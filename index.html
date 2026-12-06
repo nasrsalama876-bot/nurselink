@@ -98,19 +98,19 @@ const sv=id=>SERVICES.find(s=>s.id==id);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const CFG=window.NL_CONFIG||{};
 const sb=window.supabase.createClient(CFG.url,CFG.key);
-let DB={users:[],reqs:[],ratings:[],me:null,hidden:{},nph:{},myc:null};
-const mapP=p=>({id:p.id,role:p.role,name:p.name,email:p.email,phone:p.phone,city:p.city,spec:p.spec,exp:p.exp,price:p.price,bio:p.bio,lat:p.lat,lon:p.lon,services:p.services||[],suspended:!!p.suspended});
+let DB={users:[],reqs:[],ratings:[],me:null,hidden:{},nph:{},myc:null,myp:null};
+const mapP=p=>({id:p.id,role:p.role,name:p.name,email:p.email,phone:p.phone,city:p.city,spec:p.spec,exp:p.exp,price:p.price,bio:p.bio,lat:p.lat,lon:p.lon,services:p.services||[],suspended:!!p.suspended,vstatus:p.vstatus||'none',vtype:p.vtype||'',license_no:p.license_no||'',hospital:p.hospital||'',hospital_phone:p.hospital_phone||'',doc_path:p.doc_path||'',vnote:p.vnote||''});
 const mapR=r=>({id:r.id,patient:r.patient,pname:r.pname,pphone:r.pphone,service:r.service,nurse:r.nurse,date:r.date,time:r.time,city:r.city,addr:r.addr,coords:r.coords,notes:r.notes,status:r.status,rated:r.rated,price:r.price,commission:r.commission,arrived:r.arrived_at||null,created:new Date(r.created_at).getTime()});
 const mapT=r=>({id:r.id,nurse:r.nurse,patient:r.patient,pname:r.pname,stars:r.stars,text:r.text});
 let admChk=null,admBlk=false;
 async function pull(){
  try{const {data:{session}}=await sb.auth.getSession();DB.me=session?session.user.id:null;
  if(DB.me&&admChk!==DB.me){const ia=await sb.rpc('is_admin');admChk=DB.me;if(!ia.error&&ia.data===true){await sb.auth.signOut();DB.me=null;DB.reqs=[];admBlk=true;toast('حساب الإدارة مش بيدخل من هنا. استخدمي صفحة الإدارة (admin.html)');}}
- const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services,suspended'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
+ const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services,suspended,vstatus,vtype,license_no,hospital,hospital_phone,doc_path'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
  if(p.error||t.error||r.error){throw (p.error||t.error||r.error)}
  const oldA=DB.reqs.filter(q=>q.arrived).map(q=>q.id),hadReqs=DB.reqs.length>0;DB.users=(p.data||[]).map(mapP);DB.reqs=(r.data||[]).map(mapR);if(hadReqs&&DB.reqs.some(q=>q.arrived&&q.patient==DB.me&&!oldA.includes(q.id)))toast('🚪 الممرض وصل');DB.ratings=(t.data||[]).map(mapT);
  DB.myc=null;
- if(DB.me){const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data}
+ if(DB.me){const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data;const mpr=await sb.rpc('my_payment_request');DB.myp=(!mpr.error&&mpr.data)?mpr.data:null}
   const mp=await sb.rpc('get_my_phone');const mu=DB.users.find(x=>x.id==DB.me);if(mu&&!mp.error)mu.phone=mp.data||'';
   const need=DB.reqs.filter(q=>q.patient==DB.me&&q.nurse&&(q.status=='accepted'||q.status=='done'));DB.nph={};
   await Promise.all(need.map(async q=>{const z=await sb.rpc('nurse_phone_for_request',{rid:q.id});if(!z.error&&z.data)DB.nph[q.id]=z.data}))}
@@ -138,24 +138,49 @@ function setLogo(){const e=document.getElementById("hl");if(e&&!e.src.startsWith
 function render(){nav();setLogo();const m={home,services,nurses,nurse,auth,book,mine,inbox,profile}[view]||home;$('#app').innerHTML=m()}
 async function logout(){await sb.auth.signOut();DB.me=null;DB.reqs=[];toast("تم تسجيل الخروج");go("home")}
 // ---------- pages
-function home(){const u=me();const top=DB.users.filter(x=>x.role=='nurse'&&myCity()&&x.city==myCity()).sort((a,b)=>avg(b.id)-avg(a.id)).slice(0,3);
+function home(){const u=me();const top=DB.users.filter(x=>x.role=='nurse'&&x.vstatus=='approved'&&myCity()&&x.city==myCity()).sort((a,b)=>avg(b.id)-avg(a.id)).slice(0,3);
  return `<div class="hero"><img class="herologo" alt="NurseLink" src="${LOGO_F}"><h1>رعاية تمريضية محترفة<br>لحد باب بيتك</h1><p>NurseLink بيوصلك بممرضين معتمدين. اطلب الخدمة، حدد الميعاد والمكان، واستنى الممرض عندك.</p>
  <div class="herobtns"><button class="btn" onclick="go('${u?(u.role=='nurse'?'inbox':'book'):'auth'}')">${u&&u.role=='nurse'?'شوف الطلبات':'اطلب ممرض دلوقتي'}</button>${u?'':`<button class="btn" onclick="authMode='signup';authRole='nurse';go('auth')">انضم كممرض</button>`}</div></div>
- <div class="stat"><div><b>${DB.users.filter(x=>x.role=='nurse').length}</b><span class="mu">ممرضين</span></div><div><b>${SERVICES.length}</b><span class="mu">خدمة</span></div><div><b>${DB.reqs.length}</b><span class="mu">طلب</span></div></div>
+ <div class="stat"><div><b>${DB.users.filter(x=>x.role=='nurse'&&x.vstatus=='approved').length}</b><span class="mu">ممرضين</span></div><div><b>${SERVICES.length}</b><span class="mu">خدمة</span></div><div><b>${DB.reqs.length}</b><span class="mu">طلب</span></div></div>
  <h2>خدماتنا</h2><div class="grid">${SERVICES.slice(0,3).map(s=>svcCard(s)).join('')}</div>
  <p style="margin-top:10px"><button class="btn s sm" onclick="go('services')">كل الخدمات</button></p>
  ${top.length?`<h2>أعلى الممرضين تقييمًا في مدينتك</h2><div class="grid">${top.map(nurseCard).join('')}</div>`:''}
  <h2>إزاي بيشتغل؟</h2><div class="steps">${[['1','سجّل حسابك','كعميل أو كممرض في دقيقة'],['2','اختار الخدمة','وحدد الميعاد والعنوان'],['3','الممرض يوصلك','يقبل الطلب ويجيلك البيت'],['4','قيّم التجربة','ساعد غيرك يختار صح']].map(x=>`<div class="card row"><div class="av">${x[0]}</div><div><h3>${x[1]}</h3><span class="mu">${x[2]}</span></div></div>`).join('')}</div>`}
 function svcCard(s){return `<div class="card"><img class="simg" src="${IMGS[s.id]}" alt="${s.n}"><h3>${s.n}</h3><p class="mu">${s.d}</p><p style="margin:8px 0"><b>${s.p} ج.م</b></p><button class="btn s sm" onclick="startBook('${s.id}')">اطلب الخدمة</button></div>`}
 function services(){return `<h1>الخدمات</h1><p class="mu" style="margin:4px 0 14px">اختار الخدمة اللي محتاجها وهنوصلك بممرض مناسب.</p><div class="grid">${SERVICES.map(svcCard).join('')}</div>`}
-function nurseCard(n){return `<div class="card"><div class="row"><div class="av">${esc(n.name[0])}</div><div><h3>${esc(n.name)}</h3><span class="mu">${esc(n.spec)} · ${n.exp} سنين خبرة</span><div>${stars(avg(n.id))} <span class="mu">${avg(n.id)?avg(n.id).toFixed(1):'جديد'} (${cnt(n.id)})</span></div></div></div>
+const VBADGE={licensed:'✅ ممرض مرخص',student:'🎓 طالب تمريض',demo:'🧪 حساب تجريبي'};
+const vbadge=n=>n&&n.vstatus=='approved'?`<span class="tag t-done">${VBADGE[n.vtype]||'موثّق'}</span>`:'';
+function verifCard(u){const st=u.vstatus;
+ if(st=='approved')return `<div class="card" style="margin-top:14px"><h3>🪪 التوثيق</h3><p>${VBADGE[u.vtype]||'موثّق'} <span class="mu">حسابك موثّق ويظهر للعملاء</span></p></div>`;
+ if(st=='pending')return `<div class="card" style="margin-top:14px"><h3>🪪 التوثيق</h3><p><b>⏳ مستنداتك تحت المراجعة.</b> <span class="mu">هنبلغك أول ما الإدارة تراجعها.</span></p></div>`;
+ return `<div class="card" style="margin-top:14px"><h3>🪪 توثيق الحساب</h3><p class="mu">${st=='rejected'?'مستنداتك اترفضت'+(u.vnote?': '+esc(u.vnote):'')+'. ارفعها تاني.':'لازم توثّق حسابك قبل ما تستقبل طلبات.'}</p>
+ <label>نوع التوثيق</label><select id="v_type" onchange="vTypeChg(this.value)"><option value="licensed" ${u.vtype=='licensed'?'selected':''}>ممرض مرخص (كارنيه النقابة أو ترخيص الوزارة)</option><option value="student" ${u.vtype!='licensed'?'selected':''}>طالب تمريض (كارنيه الكلية + جواب مستشفى)</option></select>
+ <label>رقم الترخيص أو كارنيه الكلية</label><input id="v_lic" value="${esc(u.license_no||'')}">
+ <label>اسم المستشفى (للطلبة)</label><input id="v_hosp" value="${esc(u.hospital||'')}">
+ <label>تليفون المستشفى (للطلبة)</label><input id="v_hphone" value="${esc(u.hospital_phone||'')}">
+ <label id="v_l1">صورة كارنيه النقابة أو الترخيص</label><input id="v_file" type="file" accept="image/*">
+ <div id="v_file2w" style="display:${u.vtype=='licensed'?'none':'block'}"><label>صورة جواب المستشفى (للطلبة)</label><input id="v_file2" type="file" accept="image/*"></div>
+ <p style="margin-top:12px"><button class="btn w" onclick="submitVerif()">إرسال للمراجعة</button></p></div>`}
+async function submitVerif(){const u=me();if(!u)return;
+ const t=(document.getElementById('v_type')||{}).value||'student',lic=(v('v_lic')||'').trim(),hosp=(v('v_hosp')||'').trim(),hp=(v('v_hphone')||'').trim();
+ const f=document.getElementById('v_file'),file=f&&f.files&&f.files[0];
+ if(!file)return toast('ارفع صورة المستند');
+ let file2=null;if(t=='student'){const f2=document.getElementById('v_file2');file2=f2&&f2.files&&f2.files[0];if(!file2)return toast('ارفع صورة جواب المستشفى كمان');if(!hosp||!hp)return toast('اكتب اسم المستشفى وتليفونهم')}
+ const base=u.id+'/'+Date.now();
+ const up=await sb.storage.from('docs').upload(base+'.jpg',file,{upsert:false});if(up.error)return errm(up.error);
+ let p2=null;if(file2){const up2=await sb.storage.from('docs').upload(base+'-2.jpg',file2,{upsert:false});if(up2.error)return errm(up2.error);p2=base+'-2.jpg'}
+ const r=await sb.rpc('nurse_submit_verification',{vt:t,lic:lic,hosp:hosp,hphone:hp,dpath:base+'.jpg',dpath2:p2});if(r.error)return errm(r.error);
+ await pull();toast('تم الإرسال، في انتظار موافقة الإدارة ✓');render()}
+function vTypeChg(t){const w=document.getElementById('v_file2w'),l=document.getElementById('v_l1');if(w)w.style.display=t=='student'?'block':'none';if(l)l.textContent=t=='student'?'صورة كارنيه الكلية':'صورة كارنيه النقابة أو الترخيص'}
+function verifPage(u){return `<h1>الطلبات</h1>${verifCard(u)}`}
+function nurseCard(n){return `<div class="card"><div class="row"><div class="av">${esc(n.name[0])}</div><div><h3>${esc(n.name)} ${vbadge(n)}</h3><span class="mu">${esc(n.spec)} · ${n.exp} سنين خبرة</span><div>${stars(avg(n.id))} <span class="mu">${avg(n.id)?avg(n.id).toFixed(1):'جديد'} (${cnt(n.id)})</span></div></div></div>
  <div class="kv"><span>📍 ${esc(n.city)}</span>${myPos?`<span>🧭 ${dtxt(km(myPos,npos(n)))} منك</span>`:''}</div><button class="btn s sm" onclick="go('nurse','${n.id}')">عرض الملف</button></div>`}
 let cityF='';
 function myCity(){const u=me();return cityF||(u&&u.role=='patient'&&u.city)||''}
-function nurses(){const mc=myCity();let l=mc?DB.users.filter(x=>x.role=='nurse'&&x.city==mc):[];if(myPos)l.sort((a,b)=>km(myPos,npos(a))-km(myPos,npos(b)));
+function nurses(){const mc=myCity();let l=mc?DB.users.filter(x=>x.role=='nurse'&&x.vstatus=='approved'&&x.city==mc):[];if(myPos)l.sort((a,b)=>km(myPos,npos(a))-km(myPos,npos(b)));
  return `<h1>الممرضين</h1><p style="margin:8px 0"><button class="btn s sm" onclick="nearMe()">🧭 ${myPos?'تحديث موقعي':'رتّب حسب الأقرب ليا'}</button> ${myPos?'<span class="mu">مرتبين من الأقرب لموقعك</span>':''}</p><label>المدينة</label><select onchange="cityF=this.value;render()"><option value="" ${mc?'':'selected'} disabled>اختار مدينتك</option>${CITIES.map(c=>`<option ${c==mc?'selected':''}>${c}</option>`).join('')}</select><div class="grid" style="margin-top:14px">${l.map(nurseCard).join('')||(mc?'<div class="empty">مفيش ممرضين في المدينة دي لسه</div>':'<div class="empty">اختار مدينتك عشان نعرض الممرضين القريبين منك</div>')}</div>`}
 function nurse(){const n=DB.users.find(x=>x.id==param);if(!n)return nurses();const rs=DB.ratings.filter(r=>r.nurse==n.id).reverse();
- return `<button class="btn-l" onclick="go('nurses')">→ رجوع</button><div class="card"><div class="row"><div class="av">${esc(n.name[0])}</div><div><h1 style="font-size:22px">${esc(n.name)}</h1><span class="mu">${esc(n.spec)}</span><div>${stars(avg(n.id))} ${avg(n.id)?avg(n.id).toFixed(1):'جديد'} (${cnt(n.id)} تقييم)</div></div></div>
+ return `<button class="btn-l" onclick="go('nurses')">→ رجوع</button><div class="card"><div class="row"><div class="av">${esc(n.name[0])}</div><div><h1 style="font-size:22px">${esc(n.name)} ${vbadge(n)}</h1><span class="mu">${esc(n.spec)}</span><div>${stars(avg(n.id))} ${avg(n.id)?avg(n.id).toFixed(1):'جديد'} (${cnt(n.id)} تقييم)</div></div></div>
  <p style="margin-top:10px">${esc(n.bio)}</p><div class="kv"><span>📍 ${esc(n.city)}</span><span>🎓 ${n.exp} سنين خبرة</span></div>
  <h3 style="margin-top:10px">الخدمات</h3><div class="kv">${(n.services||[]).map(i=>`<span>${sv(i).ic} ${sv(i).n}</span>`).join('')}</div>
  <p style="margin-top:12px"><button class="btn" onclick="startBook(null,'${n.id}')">احجز زيارة مع ${esc(n.name.split(' ')[0])}</button></p></div>
@@ -188,7 +213,7 @@ function startBook(s,n){if(!me()){authMode='signup';authRole='patient';toast('س
  if(me().role!='patient'){return toast('الحجز متاح لحسابات العملاء بس')}
  draft={service:s||'',nurse:n||''};go('book')}
 function nurseOpts(service,city,sel){const origin=myPos||CITY[city]||CITY['الغردقة'];
- const ns=DB.users.filter(x=>x.role=='nurse'&&x.city==city&&(!service||(x.services||[]).includes(service))).map(n=>({n,d:km(origin,npos(n))})).sort((a,b)=>a.d-b.d);
+ const ns=DB.users.filter(x=>x.role=='nurse'&&x.vstatus=='approved'&&x.city==city&&(!service||(x.services||[]).includes(service))).map(n=>({n,d:km(origin,npos(n))})).sort((a,b)=>a.d-b.d);
  return `<option value="nearest">🧭 أقرب ممرض ليا (تلقائي)</option>`+ns.map(o=>`<option value="${o.n.id}" ${o.n.id==sel?'selected':''}>${esc(o.n.name)} · ${dtxt(o.d)} · ${avg(o.n.id)?avg(o.n.id).toFixed(1)+'★':'جديد'}</option>`).join('')}
 function refreshNurses(){const el=$('#b_n');if(!el)return;const cur=el.value;el.innerHTML=nurseOpts(v('b_s'),v('b_c'),cur);if(![...el.options].some(o=>o.value==cur))el.value='nearest'}
 function book(){const u=me();if(!u){authMode='login';return auth()}if(u.role!='patient')return `<div class="empty">الحجز لحسابات العملاء بس</div>`;
@@ -206,7 +231,7 @@ function getPos(done){if(!navigator.geolocation)return toast('المتصفح م�
 function geo(){getPos(()=>{$('#b_g').textContent='تم تحديد موقعك ✓ الممرضين مرتبين من الأقرب';refreshNurses();const el=$('#b_n');if(el)el.value='nearest'})}
 function nearMe(){getPos(()=>{toast('تم ترتيب الممرضين حسب الأقرب ليك');render()})}
 async function submitBook(){const s=v('b_s');if(!s)return toast('اختار نوع الخدمة');if(!v('b_a').trim())return toast('اكتب العنوان');if(!v('b_d')||!v('b_t'))return toast('حدد التاريخ والساعة');
- let n=v('b_n'),msg='تم إرسال طلبك ✓';if(n=='nearest'||!n){const origin=myPos||CITY[v('b_c')];const c=DB.users.filter(x=>x.role=='nurse'&&x.city==v('b_c')&&(x.services||[]).includes(s)).sort((a,b)=>km(origin,npos(a))-km(origin,npos(b)));n=c.length?c[0].id:null;if(n){const nn=DB.users.find(x=>x.id==n);msg='تم اختيار أقرب ممرض: '+nn.name+' ('+dtxt(km(origin,npos(nn)))+')'}}
+ let n=v('b_n'),msg='تم إرسال طلبك ✓';if(n=='nearest'||!n){const origin=myPos||CITY[v('b_c')];const c=DB.users.filter(x=>x.role=='nurse'&&x.vstatus=='approved'&&x.city==v('b_c')&&(x.services||[]).includes(s)).sort((a,b)=>km(origin,npos(a))-km(origin,npos(b)));n=c.length?c[0].id:null;if(n){const nn=DB.users.find(x=>x.id==n);msg='تم اختيار أقرب ممرض: '+nn.name+' ('+dtxt(km(origin,npos(nn)))+')'}}
  const ins=await sb.from('requests').insert({patient:me().id,pname:me().name,pphone:n?me().phone:null,service:s,nurse:n||null,date:v('b_d'),time:v('b_t'),city:v('b_c'),addr:v('b_a'),coords:coords||null,notes:v('b_x')});
  if(ins.error)return errm(ins.error);await pull();draft={};coords='';go('mine');toast(msg)}
 function cbtns(ph){const d=String(ph||'').replace(/\D/g,'');if(d.length<8)return '';let n=d;if(n.startsWith('00'))n=n.slice(2);else if(n.startsWith('0'))n='20'+n.slice(1);return `<a class="cbtn" href="tel:+${n}">📞 اتصال</a><a class="cbtn wa" href="https://wa.me/${n}" target="_blank" rel="noopener">💬 واتساب</a>`}
@@ -224,19 +249,28 @@ function reqCard(r,role){const s=sv(r.service),n=DB.users.find(x=>x.id==r.nurse)
 function mine(){const u=me();if(!u)return auth();const l=DB.reqs.filter(r=>r.patient==u.id).sort((a,b)=>b.created-a.created);
  return `<h1>طلباتي</h1><div style="margin-top:12px">${l.map(r=>reqCard(r,'patient')).join('')||`<div class="empty">مفيش طلبات لسه<p style="margin-top:10px"><button class="btn" onclick="go('book')">احجز أول زيارة</button></p></div>`}</div><p style="margin-top:28px;text-align:center"><button class="btn d sm" onclick="delAccount()">🗑️ حذف حسابي</button></p>`}
 function inbox(){const u=me();if(!u||u.role!='nurse')return auth();
+ if(u.vstatus!='approved')return verifPage(u);
  const l=DB.reqs.filter(r=>!DB.hidden[r.id]&&((!r.nurse&&(u.services||[]).includes(r.service)&&r.city==u.city)||r.nurse==u.id)).sort((a,b)=>b.created-a.created);
  const c=s=>l.filter(r=>r.status==s).length;
  const mc=DB.myc;
- const owedBox=mc?`<div class="card" style="margin:12px 0"><h3>💼 مستحقات الشركة عليك</h3><div class="kv" style="font-size:15px"><span>زيارات منتهية: <b>${mc.visits}</b></span><span>إجمالي العمولة: <b>${+mc.total} ج.م</b></span><span>اتسدد: <b>${+mc.paid} ج.م</b></span></div><p><b style="font-size:20px;color:${mc.owed>0?'var(--er)':'var(--ok)'}">${+mc.owed} ج.م</b> <span class="mu">المتبقي للشركة (10% من كل زيارة، الدفع بتاع العميل كاش ليك)</span></p></div>`:'';
+ const owedBox=mc?`<div class="card" style="margin:12px 0"><h3>💼 مستحقات الشركة عليك</h3><div class="kv" style="font-size:15px"><span>زيارات منتهية: <b>${mc.visits}</b></span><span>إجمالي العمولة: <b>${+mc.total} ج.م</b></span><span>اتسدد: <b>${+mc.paid} ج.م</b></span></div><p><b style="font-size:20px;color:${mc.owed>0?'var(--er)':'var(--ok)'}">${+mc.owed} ج.م</b> <span class="mu">المتبقي للشركة (10% من كل زيارة، الدفع بتاع العميل كاش ليك)</span></p>${payBox(mc)}</div>`:'';
  const susp=u.suspended?`<div class="card" style="margin:12px 0;background:#fbe9e7;color:var(--er)"><b>⛔ حسابك موقوف حاليًا.</b> مش هتظهر للعملاء ومش هتقدر تقبل طلبات جديدة. تواصل مع إدارة NurseLink.</div>`:'';
  return `<h1>الطلبات</h1>${susp}${owedBox}<div class="stat"><div><b>${c('pending')}</b><span class="mu">جديدة</span></div><div><b>${c('accepted')}</b><span class="mu">مقبولة</span></div><div><b>${c('done')}</b><span class="mu">منتهية</span></div></div>${l.map(r=>reqCard(r,'nurse')).join('')||'<div class="empty">مفيش طلبات دلوقتي</div>'}`}
+function payBox(mc){const p=DB.myp;const owed=+(mc&&mc.owed||0);
+ if(p&&+p.pending>0)return `<p style="margin-top:8px;color:var(--ok)"><b>⏳ في انتظار تأكيد الشركة: ${+p.pending} ج.م</b></p>`;
+ if(!(owed>0))return '';
+ return `<div style="margin-top:10px"><p class="mu" style="margin-bottom:6px">حوّل ${owed} ج.م للشركة الأول (فودافون كاش / انستاباي / كاش)، وبعدين قول دفعت إزاي:</p><div class="kv" style="gap:8px">${[['vodafone','📱 فودافون كاش'],['instapay','🏦 انستاباي'],['cash','💵 كاش']].map(m=>`<button class="btn s sm" onclick="payComm('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`}
+async function payComm(m){const mc=DB.myc;const owed=+(mc&&mc.owed||0);if(!(owed>0))return;
+ if(!confirm('تأكيد إنك دفعت '+owed+' ج.م للشركة؟'))return;
+ const r=await sb.rpc('nurse_declare_payment',{amt:owed,method:m});if(r.error)return errm(r.error);
+ await pull();toast('تم الإرسال، في انتظار تأكيد الشركة ✓');render()}
 function profile(){const u=me();if(!u||u.role!='nurse')return auth();
  return `<h1>ملفي الشخصي</h1><div class="card" style="margin-top:12px"><div class="row"><div class="av">${esc(u.name[0])}</div><div>${stars(avg(u.id))} <span class="mu">${avg(u.id)?avg(u.id).toFixed(1):'لسه مفيش تقييم'} (${cnt(u.id)})</span></div></div>
  <label>الاسم</label><input id="p_name" value="${esc(u.name)}"><label>التخصص</label><input id="p_spec" value="${esc(u.spec)}">
  <div class="two"><div><label>سنين الخبرة</label><input id="p_exp" type="number" value="${u.exp}"></div><div><label>الموبايل</label><input id="p_phone" value="${esc(u.phone||'')}"></div><div><label>المدينة</label><select id="p_city">${CITIES.map(c=>`<option ${c==u.city?'selected':''}>${c}</option>`).join('')}</select></div></div>
  <p style="margin-top:12px"><button class="btn s sm" onclick="nurseGeo()">📍 حدد موقعي عشان العملاء القريبين يلاقوني</button> <span class="mu">${u.lat?'الموقع محفوظ ✓':'بيستخدم مركز المدينة حاليًا'}</span></p><label>نبذة عنك</label><textarea id="p_bio" rows="3">${esc(u.bio)}</textarea><label>الخدمات اللي بتقدمها</label>
  <div class="kv" style="gap:8px">${SERVICES.map(s=>`<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500"><input type="checkbox" style="width:auto" class="p_sv" value="${s.id}" ${(u.services||[]).includes(s.id)?'checked':''}>${s.ic} ${s.n}</label>`).join('')}</div>
- <p style="margin-top:16px"><button class="btn w" onclick="saveProfile()">حفظ</button></p></div><p style="margin-top:28px;text-align:center"><button class="btn d sm" onclick="delAccount()">🗑️ حذف حسابي</button></p>`}
+ <p style="margin-top:16px"><button class="btn w" onclick="saveProfile()">حفظ</button></p></div>${verifCard(u)}<p style="margin-top:28px;text-align:center"><button class="btn d sm" onclick="delAccount()">🗑️ حذف حسابي</button></p>`}
 function nurseGeo(){getPos(async()=>{const u=me();const r=await sb.from('profiles').update({lat:Math.round(myPos[0]*100)/100,lon:Math.round(myPos[1]*100)/100}).eq('id',u.id);if(r.error)return errm(r.error);await pull();toast('تم حفظ موقعك ✓');render()})}
 async function saveProfile(){const u=me();const row={name:v('p_name')||u.name,spec:v('p_spec'),exp:+v('p_exp')||0,phone:v('p_phone'),city:v('p_city'),bio:v('p_bio'),services:[...document.querySelectorAll('.p_sv:checked')].map(x=>x.value)};
  const r=await sb.from('profiles').update(row).eq('id',u.id);if(r.error)return errm(r.error);await pull();toast('تم حفظ الملف ✓');render()}
