@@ -106,11 +106,11 @@ let admChk=null,admBlk=false;
 async function pull(){
  try{const {data:{session}}=await sb.auth.getSession();DB.me=session?session.user.id:null;
  if(DB.me&&admChk!==DB.me){const ia=await sb.rpc('is_admin');admChk=DB.me;if(!ia.error&&ia.data===true){await sb.auth.signOut();DB.me=null;DB.reqs=[];admBlk=true;toast('حساب الإدارة مش بيدخل من هنا. استخدمي صفحة الإدارة (admin.html)');}}
- const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services,suspended,vstatus,vtype,license_no,hospital,hospital_phone,doc_path'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
+ const [p,r,t]=await Promise.all([sb.from('profiles').select('id,role,name,city,spec,exp,price,bio,lat,lon,services,suspended,vstatus,vtype'),DB.me?sb.from('requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),sb.from('ratings').select('*').order('created_at',{ascending:true})]);
  if(p.error||t.error||r.error){throw (p.error||t.error||r.error)}
  const oldA=DB.reqs.filter(q=>q.arrived).map(q=>q.id),hadReqs=DB.reqs.length>0;DB.users=(p.data||[]).map(mapP);DB.reqs=(r.data||[]).map(mapR);if(hadReqs&&DB.reqs.some(q=>q.arrived&&q.patient==DB.me&&!oldA.includes(q.id)))toast('🚪 الممرض وصل');DB.ratings=(t.data||[]).map(mapT);
  DB.myc=null;
- if(DB.me){const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data;const mpr=await sb.rpc('my_payment_request');DB.myp=(!mpr.error&&mpr.data)?mpr.data:null}
+ if(DB.me){const mu0=DB.users.find(x=>x.id==DB.me);if(mu0&&mu0.role=='nurse'){const mv=await sb.rpc('my_verification');if(!mv.error&&mv.data)Object.assign(mu0,mv.data);const pi=await sb.rpc('get_pay_info');if(!pi.error&&pi.data)DB.payinfo=pi.data;const mc=await sb.rpc('my_commission');if(!mc.error)DB.myc=mc.data;const mpr=await sb.rpc('my_payment_request');DB.myp=(!mpr.error&&mpr.data)?mpr.data:null}
   const mp=await sb.rpc('get_my_phone');const mu=DB.users.find(x=>x.id==DB.me);if(mu&&!mp.error)mu.phone=mp.data||'';
   const need=DB.reqs.filter(q=>q.patient==DB.me&&q.nurse&&(q.status=='accepted'||q.status=='done'));DB.nph={};
   await Promise.all(need.map(async q=>{const z=await sb.rpc('nurse_phone_for_request',{rid:q.id});if(!z.error&&z.data)DB.nph[q.id]=z.data}))}
@@ -195,7 +195,7 @@ function auth(){const su=authMode=='signup';
  <p class="mu" style="text-align:center;margin-top:12px">${su?'عندك حساب؟':'مفيش حساب؟'} <a style="color:var(--p);cursor:pointer;font-weight:700" onclick="authMode='${su?'login':'signup'}';render()">${su?'سجّل دخول':'أنشئ حساب'}</a></p>
  </div>`}
 const v=id=>($('#'+id)||{}).value||'';
-async function doAuth(){const email=v('a_email').trim().toLowerCase(),pass=v('a_pass');
+async function doAuth(){const email=v('a_email').replace(/\s+/g,'').toLowerCase(),pass=v('a_pass');
  if(!email.includes('@')||!pass)return toast('اكتب الإيميل وكلمة السر');
  if(authMode=='login'){const {error}=await sb.auth.signInWithPassword({email,password:pass});
   if(error)return toast('الإيميل أو كلمة السر غلط');
@@ -256,10 +256,11 @@ function inbox(){const u=me();if(!u||u.role!='nurse')return auth();
  const owedBox=mc?`<div class="card" style="margin:12px 0"><h3>💼 مستحقات الشركة عليك</h3><div class="kv" style="font-size:15px"><span>زيارات منتهية: <b>${mc.visits}</b></span><span>إجمالي العمولة: <b>${+mc.total} ج.م</b></span><span>اتسدد: <b>${+mc.paid} ج.م</b></span></div><p><b style="font-size:20px;color:${mc.owed>0?'var(--er)':'var(--ok)'}">${+mc.owed} ج.م</b> <span class="mu">المتبقي للشركة (10% من كل زيارة، الدفع بتاع العميل كاش ليك)</span></p>${payBox(mc)}</div>`:'';
  const susp=u.suspended?`<div class="card" style="margin:12px 0;background:#fbe9e7;color:var(--er)"><b>⛔ حسابك موقوف حاليًا.</b> مش هتظهر للعملاء ومش هتقدر تقبل طلبات جديدة. تواصل مع إدارة NurseLink.</div>`:'';
  return `<h1>الطلبات</h1>${susp}${owedBox}<div class="stat"><div><b>${c('pending')}</b><span class="mu">جديدة</span></div><div><b>${c('accepted')}</b><span class="mu">مقبولة</span></div><div><b>${c('done')}</b><span class="mu">منتهية</span></div></div>${l.map(r=>reqCard(r,'nurse')).join('')||'<div class="empty">مفيش طلبات دلوقتي</div>'}`}
+function payInfo(){const p=DB.payinfo||{};const l=[];if(p.vodafone)l.push('📱 فودافون كاش: '+esc(p.vodafone));if(p.instapay)l.push('🏦 انستاباي: '+esc(p.instapay));if(!l.length)return '';return `<div class="card" style="margin:6px 0;background:#f3fafa"><div class="kv" style="font-size:14px">${l.map(x=>`<span>${x}</span>`).join('')}</div></div>`}
 function payBox(mc){const p=DB.myp;const owed=+(mc&&mc.owed||0);
  if(p&&+p.pending>0)return `<p style="margin-top:8px;color:var(--ok)"><b>⏳ في انتظار تأكيد الشركة: ${+p.pending} ج.م</b></p>`;
  if(!(owed>0))return '';
- return `<div style="margin-top:10px"><p class="mu" style="margin-bottom:6px">حوّل ${owed} ج.م للشركة الأول (فودافون كاش / انستاباي / كاش)، وبعدين قول دفعت إزاي:</p><div class="kv" style="gap:8px">${[['vodafone','📱 فودافون كاش'],['instapay','🏦 انستاباي'],['cash','💵 كاش']].map(m=>`<button class="btn s sm" onclick="payComm('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`}
+ return `<div style="margin-top:10px"><p class="mu" style="margin-bottom:6px">حوّل ${owed} ج.م للشركة الأول (فودافون كاش / انستاباي / كاش)، وبعدين قول دفعت إزاي:</p>${payInfo()}<div class="kv" style="gap:8px">${[['vodafone','📱 فودافون كاش'],['instapay','🏦 انستاباي'],['cash','💵 كاش']].map(m=>`<button class="btn s sm" onclick="payComm('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`}
 async function payComm(m){const mc=DB.myc;const owed=+(mc&&mc.owed||0);if(!(owed>0))return;
  if(!confirm('تأكيد إنك دفعت '+owed+' ج.م للشركة؟'))return;
  const r=await sb.rpc('nurse_declare_payment',{amt:owed,method:m});if(r.error)return errm(r.error);
